@@ -1,0 +1,8 @@
+﻿src/components/notes/EmptyState.tsx(1,13): error TS6133: 'React' is declared but its value is never read.
+src/components/notes/ImportantPoints.tsx(1,13): error TS6133: 'React' is declared but its value is never read.
+src/components/notes/SummaryCard.tsx(1,13): error TS6133: 'React' is declared but its value is never read.
+src/components/notes/SummaryCard.tsx(2,39): error TS6133: 'CardDescription' is declared but its value is never read.
+src/pages/Notes.tsx(2,10): error TS6133: 'Card' is declared but its value is never read.
+src/pages/Notes.tsx(3,10): error TS6133: 'EmptyState' is declared but its value is never read.
+src/pages/Notes.tsx(38,20): error TS6133: 'setChapters' is declared but its value is never read.
+src/pages/Notes.tsx(40,19): error TS6133: 'setSummary' is declared but its value is never read.
