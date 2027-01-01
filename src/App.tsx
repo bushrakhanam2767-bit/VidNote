@@ -1,5 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ProcessVideoResponse } from '@/lib/api'
+import { validateYouTubeUrl } from '@/components/video-input'
+import { OfflineStatusBanner } from '@/components/offline'
+import { useOfflineStatus } from '@/hooks/useOfflineStatus'
 import AppShell from '@/components/layout/AppShell'
 import Sidebar from '@/components/layout/Sidebar'
 import type { NavPage } from '@/components/layout/Sidebar'
@@ -7,6 +10,8 @@ import Header from '@/components/layout/Header'
 import Home from '@/pages/Home'
 import Library from '@/pages/Library'
 import { Notes } from '@/pages/Notes'
+import { PublicNoteView } from '@/components/public-notes/PublicNoteView'
+import Settings from '@/pages/Settings'
 import VideoPlayer from '@/pages/VideoPlayer'
 
 const DEFAULT_VIDEO_ID = '8pDqJVdNa44'
@@ -19,29 +24,46 @@ const pageTitles: Record<NavPage, string> = {
   settings: 'Settings',
 }
 
-function SettingsPlaceholder() {
-  return (
-    <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
-      <div className="w-16 h-16 rounded-2xl gradient-brand flex items-center justify-center mb-4 opacity-40">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z" />
-        </svg>
-      </div>
-      <h2 className="text-xl font-bold text-[var(--text-primary)] mb-2">Settings</h2>
-      <p className="text-sm text-[var(--text-secondary)] max-w-xs">
-        Account, preferences and integrations coming in Phase 2.
-      </p>
-    </div>
-  )
+function getInitialVideoFromQuery(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const params = new URLSearchParams(window.location.search)
+    const raw = params.get('video') ?? ''
+    if (!raw.trim()) return ''
+    const validation = validateYouTubeUrl(raw)
+    return validation.isValid && validation.normalizedUrl ? validation.normalizedUrl : ''
+  } catch {
+    return ''
+  }
 }
 
+function getInitialShareFromQuery(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const params = new URLSearchParams(window.location.search)
+    return params.get('share') ?? ''
+  } catch {
+    return ''
+  }
+}
 function App() {
   const [page, setPage] = useState<NavPage>('home')
   const [videoId, setVideoId] = useState<string>(DEFAULT_VIDEO_ID)
   const [videoTitle, setVideoTitle] = useState<string | undefined>()
   const [generatedNotes, setGeneratedNotes] = useState<ProcessVideoResponse | null>(null)
+  const [initialVideoUrl] = useState<string>(() => getInitialVideoFromQuery())
+  const [initialShareId] = useState<string>(() => getInitialShareFromQuery())
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const offline = useOfflineStatus()
+
+  useEffect(() => {
+    if (!initialVideoUrl || typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.has('video')) {
+      url.searchParams.delete('video')
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    }
+  }, [initialVideoUrl])
 
   const navigate = (p: NavPage) => {
     setPage(p)
@@ -59,11 +81,23 @@ function App() {
     title?: string,
     generated?: ProcessVideoResponse,
   ) => {
-    setVideoId(id)
-    setVideoTitle(title)
-    setGeneratedNotes(generated ?? null)
+    const resolvedId = (generated?.videoId || id || '').trim()
+    if (!resolvedId) return
+    setVideoId(resolvedId)
+    setVideoTitle(generated?.videoTitle || title)
+    setGeneratedNotes(generated && generated.videoId === resolvedId ? generated : null)
     setPage('notes')
     setSidebarOpen(false)
+  }
+
+  if (initialShareId) {
+    const handleBack = () => {
+      const url = new URL(window.location.href)
+      url.searchParams.delete('share')
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+      window.location.reload()
+    }
+    return <PublicNoteView noteId={initialShareId} onBack={handleBack} />
   }
 
   return (
@@ -86,8 +120,21 @@ function App() {
         />
       }
     >
+      <div className="px-4 pt-3 sm:px-6 lg:px-8">
+        <OfflineStatusBanner
+          isOnline={offline.isOnline}
+          isSyncing={offline.isSyncing}
+          cachedNotesCount={offline.cachedNotesCount}
+          cachedLearningCount={offline.cachedLearningCount}
+          pendingSyncCount={offline.pendingSyncCount}
+          lastSyncError={offline.lastSyncError}
+          lastSyncedAt={offline.lastSyncedAt}
+          onSyncNow={() => void offline.syncNow()}
+        />
+      </div>
       {page === 'home' && (
         <Home
+          initialVideoUrl={initialVideoUrl}
           onNavigate={(p) => navigate(p as NavPage)}
           onOpenVideo={openVideo}
           onOpenNotes={openNotes}
@@ -102,11 +149,13 @@ function App() {
       )}
       {page === 'notes' && (
         <Notes
+          key={videoId}
           videoId={videoId}
           videoTitle={videoTitle}
-          initialNotes={generatedNotes?.notes}
-          initialChapters={generatedNotes?.chapters}
-          initialSummary={generatedNotes?.summary}
+          language={generatedNotes?.videoId === videoId ? generatedNotes.language : 'english'}
+          initialNotes={generatedNotes?.videoId === videoId ? generatedNotes.notes : undefined}
+          initialChapters={generatedNotes?.videoId === videoId ? generatedNotes.chapters : undefined}
+          initialSummary={generatedNotes?.videoId === videoId ? generatedNotes.summary : undefined}
           onBack={() => navigate('library')}
         />
       )}
@@ -116,7 +165,7 @@ function App() {
           onBack={() => navigate('library')}
         />
       )}
-      {page === 'settings' && <SettingsPlaceholder />}
+      {page === 'settings' && <Settings />}
     </AppShell>
   )
 }

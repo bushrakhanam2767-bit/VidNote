@@ -53,6 +53,13 @@ def _get_api_key() -> str:
     return key
 
 
+def _resolve_api_key(override: str | None) -> str:
+    """Return the caller-supplied key if non-empty, otherwise fall back to env."""
+    if override and override.strip():
+        return override.strip()
+    return _get_api_key()
+
+
 def _build_prompt(transcript: str, language: str, note_style: str) -> str:
     style_instructions = {
         "concise": "Keep descriptions short – one or two sentences each.",
@@ -193,6 +200,7 @@ def generate_notes(
     language: str = "en",
     note_style: str = "concise",
     model_name: str = "gemini-3.5-flash-lite",
+    api_key: str | None = None,
 ) -> NotesResult:
     """
     Generate structured study notes from a video transcript using Gemini.
@@ -207,6 +215,8 @@ def generate_notes(
         One of "concise" | "detailed" | "bullet" | "academic" (default: "concise").
     model_name : str
         Gemini model identifier to use (default: "gemini-3.5-flash-lite").
+    api_key : str | None
+        Optional caller-supplied API key (BYOK). Falls back to GEMINI_API_KEY env var.
 
     Returns
     -------
@@ -221,7 +231,7 @@ def generate_notes(
     Raises
     ------
     EnvironmentError
-        If GEMINI_API_KEY is not set.
+        If no API key is available.
     ValueError
         If transcript is empty, or the model returns malformed / invalid JSON.
     google.generativeai.types.GenerateContentException (or subclasses)
@@ -230,8 +240,8 @@ def generate_notes(
     if not transcript or not transcript.strip():
         raise ValueError("transcript must be a non-empty string.")
 
-    # Configure the SDK with the key from the environment
-    genai.configure(api_key=_get_api_key())
+    # Configure the SDK with the resolved key (BYOK takes priority)
+    genai.configure(api_key=_resolve_api_key(api_key))
 
     model = genai.GenerativeModel(model_name)
 

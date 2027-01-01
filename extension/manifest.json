@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "VidNotes AI — YouTube Companion",
+  "version": "1.1.0",
+  "description": "Detect the current YouTube video, capture visible frames, and send them securely to VidNotes AI.",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.youtube.com/*",
+    "https://youtu.be/*",
+    "https://m.youtube.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "VidNotes AI Companion"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtu.be/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

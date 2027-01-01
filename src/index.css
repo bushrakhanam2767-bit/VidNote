@@ -32,6 +32,7 @@
 
     /* Semantic */
     --background: rgb(var(--gray-50));
+    --background-subtle: rgb(var(--gray-100));
     --surface: rgb(255 255 255);
     --surface-elevated: rgb(255 255 255);
     --border: rgb(var(--gray-200));

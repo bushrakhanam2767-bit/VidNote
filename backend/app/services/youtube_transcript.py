@@ -79,7 +79,7 @@ _YOUTUBE_URL_RE = re.compile(
         (?:
             (?:\w+\.)?youtube\.com           # www.youtube.com / youtube.com
             (?:
-                /watch\?.*?v=([\w-]{11})     # watch?v=VIDEO_ID
+                /watch\?(?:[^#]*&)?v=([\w-]{11})  # watch?v=VIDEO_ID (exact v param)
                 | /embed/([\w-]{11})         # /embed/VIDEO_ID
                 | /v/([\w-]{11})             # /v/VIDEO_ID
                 | /shorts/([\w-]{11})        # /shorts/VIDEO_ID

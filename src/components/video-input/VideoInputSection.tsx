@@ -72,8 +72,10 @@ export function VideoInputSection({
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const stageTimerRef = useRef<number | null>(null);
+  const requestIdRef = useRef(0);
 
   const cleanupRequest = useCallback(() => {
+    requestIdRef.current += 1;
     if (stageTimerRef.current !== null) {
       window.clearTimeout(stageTimerRef.current);
       stageTimerRef.current = null;
@@ -83,6 +85,13 @@ export function VideoInputSection({
       abortControllerRef.current = null;
     }
   }, []);
+
+  useEffect(() => {
+    if (initialUrl && initialUrl.trim()) {
+      setUrl(initialUrl);
+      setHasInteracted(true);
+    }
+  }, [initialUrl]);
 
   useEffect(() => {
     return () => {
@@ -108,6 +117,7 @@ export function VideoInputSection({
   const runGeneration = useCallback(
     async (request: VideoGenerationRequest) => {
       cleanupRequest();
+      const currentRequestId = requestIdRef.current;
       const controller = new AbortController();
       abortControllerRef.current = controller;
 
@@ -117,6 +127,7 @@ export function VideoInputSection({
       onGenerateStart?.(request);
 
       stageTimerRef.current = window.setTimeout(() => {
+        if (requestIdRef.current !== currentRequestId) return;
         setActiveStageIndex((prev) => (prev < 2 ? 2 : prev));
       }, 1200);
 
@@ -130,15 +141,37 @@ export function VideoInputSection({
           { signal: controller.signal },
         );
 
+        // Ignore stale responses if a newer request was started or cancelled
+        if (requestIdRef.current !== currentRequestId) {
+          return;
+        }
+
         if (stageTimerRef.current !== null) {
           window.clearTimeout(stageTimerRef.current);
           stageTimerRef.current = null;
         }
         abortControllerRef.current = null;
+
+        if (result.videoId && result.videoId !== request.videoId) {
+          setStatus('error');
+          setErrorMessage(
+            `Backend returned notes for a different video (${result.videoId}) instead of ${request.videoId}. Please try again.`,
+          );
+          return;
+        }
+
+        const resolvedResult = {
+          ...result,
+          videoId: request.videoId,
+        };
         setActiveStageIndex(3);
         setStatus('success');
-        onGenerateComplete?.(request, result);
+        onGenerateComplete?.(request, resolvedResult);
       } catch (err) {
+        if (requestIdRef.current !== currentRequestId) {
+          return;
+        }
+
         if (stageTimerRef.current !== null) {
           window.clearTimeout(stageTimerRef.current);
           stageTimerRef.current = null;
@@ -178,6 +211,7 @@ export function VideoInputSection({
     if (isProcessing) return;
 
     setHasInteracted(true);
+    const freshValidation = validateYouTubeUrl(url);
 
     if (!url.trim()) {
       setStatus('error');
@@ -185,17 +219,17 @@ export function VideoInputSection({
       return;
     }
 
-    if (!validation.isValid || !validation.videoId || !validation.normalizedUrl) {
+    if (!freshValidation.isValid || !freshValidation.videoId || !freshValidation.normalizedUrl) {
       setStatus('error');
       setErrorMessage(
-        validation.errorMessage ?? 'Please enter a valid YouTube video URL.',
+        freshValidation.errorMessage ?? 'Please enter a valid YouTube video URL.',
       );
       return;
     }
 
     void runGeneration({
-      url: validation.normalizedUrl,
-      videoId: validation.videoId,
+      url: freshValidation.normalizedUrl,
+      videoId: freshValidation.videoId,
       language,
       noteStyle,
     });

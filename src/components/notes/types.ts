@@ -1,3 +1,5 @@
+import type { NoteLanguage } from '@/components/video-input/types'
+
 export interface Note {
   id: string
   chapterId?: string
@@ -28,6 +30,7 @@ export interface NotesWorkspaceProps {
   initialNotes?: Note[]
   initialChapters?: Chapter[]
   initialSummary?: VideoSummary | null
+  language?: NoteLanguage
   onBack?: () => void
   onJumpToTime?: (time: number) => void
 }

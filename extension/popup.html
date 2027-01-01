@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VidNotes AI</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="popup">
+      <header class="header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <img src="icons/icon.svg" alt="" width="20" height="20" />
+          </div>
+          <div>
+            <h1 class="brand-name">VidNotes <span class="brand-accent">AI</span></h1>
+            <p class="brand-sub">YouTube Learning Companion</p>
+          </div>
+        </div>
+        <span class="version-pill">MV3</span>
+      </header>
+
+      <section id="status-card" class="status-card status-card--loading" aria-live="polite">
+        <div class="status-row">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-label" class="status-label">Checking active tab…</span>
+        </div>
+        <p id="video-title" class="video-title hidden"></p>
+        <p id="video-id-row" class="video-id-row hidden">
+          Video ID: <code id="video-id"></code>
+        </p>
+      </section>
+
+      <div class="field">
+        <label for="url-input" class="field-label">YouTube Video URL</label>
+        <input
+          id="url-input"
+          type="url"
+          class="field-input"
+          placeholder="https://www.youtube.com/watch?v=..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p id="validation-msg" class="validation-msg hidden" role="alert"></p>
+      </div>
+
+      <button id="send-btn" type="button" class="primary-btn" disabled>
+        Send to VidNotes AI
+      </button>
+
+      <section class="capture-section" aria-label="Frame capture">
+        <h2 class="capture-title">Frame Capture</h2>
+        <div class="capture-row">
+          <button id="capture-btn" type="button" class="secondary-btn" disabled>
+            Capture Frame
+          </button>
+          <span id="frame-count" class="frame-count">0 frames</span>
+        </div>
+        <p id="capture-status" class="capture-status hidden" role="status"></p>
+        <button id="send-frames-btn" type="button" class="primary-btn" disabled>
+          Send Frames to VidNotes AI
+        </button>
+      </section>
+
+      <div id="feedback" class="feedback hidden" role="status" aria-live="polite"></div>
+
+      <details class="settings">
+        <summary class="settings-summary">Web app URL settings</summary>
+        <div class="settings-body">
+          <label for="app-url-input" class="field-label">VidNotes AI App URL</label>
+          <div class="settings-row">
+            <input
+              id="app-url-input"
+              type="url"
+              class="field-input"
+              placeholder="http://localhost:5173"
+              autocomplete="off"
+            />
+            <button id="save-app-url-btn" type="button" class="secondary-btn">Save</button>
+          </div>
+          <p id="app-url-msg" class="settings-msg hidden"></p>
+        </div>
+      </details>
+
+      <footer class="footer">
+        <span>No API keys stored · Uses activeTab only</span>
+      </footer>
+    </main>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

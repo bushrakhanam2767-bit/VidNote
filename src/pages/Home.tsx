@@ -6,6 +6,7 @@ import {
 } from "@/components/dashboard-library"
 
 interface HomeProps {
+  initialVideoUrl?: string
   onNavigate?: (page: string) => void
   onOpenVideo?: (videoId: string) => void
   onOpenNotes?: (
@@ -30,7 +31,7 @@ const features = [
   },
 ]
 
-function Home({ onNavigate, onOpenVideo, onOpenNotes }: HomeProps) {
+function Home({ initialVideoUrl, onNavigate, onOpenVideo, onOpenNotes }: HomeProps) {
   return (
     <div className="bg-[var(--background)] text-[var(--text-primary)]">
       <section className="relative px-4 py-16 sm:py-24 overflow-hidden">
@@ -52,6 +53,7 @@ function Home({ onNavigate, onOpenVideo, onOpenNotes }: HomeProps) {
 
         <div className="max-w-3xl mx-auto">
           <VideoInputSection
+            initialUrl={initialVideoUrl}
             onGenerateComplete={(_req, result) =>
               onOpenNotes?.(result.videoId, result.videoTitle, result)
             }

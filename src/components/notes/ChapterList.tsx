@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { MouseEvent } from 'react'
+import type { ChapterMaterialResponse } from '@/lib/api'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
 import { Divider } from '@/components/ui/Divider'
@@ -23,6 +24,10 @@ interface ChapterListProps {
   onToggleImportant: (noteId: string) => void
   currentTime: number
   onJumpToTime?: (time: number) => void
+  chapterMaterials?: Record<string, ChapterMaterialResponse>
+  chapterMaterialLoading?: Record<string, boolean>
+  chapterMaterialErrors?: Record<string, string | null>
+  onGenerateChapterMaterial?: (chapter: Chapter) => void
 }
 
 function ChapterList({
@@ -35,6 +40,10 @@ function ChapterList({
   onToggleImportant,
   currentTime,
   onJumpToTime,
+  chapterMaterials,
+  chapterMaterialLoading,
+  chapterMaterialErrors,
+  onGenerateChapterMaterial,
 }: ChapterListProps) {
   const [newNoteText, setNewNoteText] = useState('')
   const [focusedChapter, setFocusedChapter] = useState<string | null>(null)
@@ -106,6 +115,16 @@ function ChapterList({
                     focused={focusedChapter === chapter.id}
                     onFocusChange={(isFocused) => setFocusedChapter(isFocused ? chapter.id : null)}
                   />
+                  {onGenerateChapterMaterial && (
+                    <ChapterMaterialPanel
+                      chapter={chapter}
+                      material={chapterMaterials?.[chapter.id]}
+                      isLoading={Boolean(chapterMaterialLoading?.[chapter.id])}
+                      error={chapterMaterialErrors?.[chapter.id] ?? null}
+                      onGenerate={() => onGenerateChapterMaterial(chapter)}
+                      onJumpToTime={onJumpToTime}
+                    />
+                  )}
                 </div>
               )
             })}
@@ -246,6 +265,155 @@ function InputNoteAdder({
         </Button>
       </div>
     </div>
+  )
+}
+
+function ChapterMaterialPanel({
+  chapter,
+  material,
+  isLoading,
+  error,
+  onGenerate,
+  onJumpToTime,
+}: {
+  chapter: Chapter
+  material?: ChapterMaterialResponse
+  isLoading: boolean
+  error: string | null
+  onGenerate: () => void
+  onJumpToTime?: (time: number) => void
+}) {
+  const [revealedCards, setRevealedCards] = useState<Record<string, boolean>>({})
+
+  const toggleReveal = (id: string) => {
+    setRevealedCards((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  return (
+    <Card variant="default" padding="default" className="mt-4 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h4 className="text-sm font-bold text-[var(--text-primary)]">
+              Chapter Learning Material
+            </h4>
+            <Badge variant="primary" size="sm">AI Pack</Badge>
+          </div>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Focused summary, key concepts, and flashcards for &ldquo;{chapter.title}&rdquo;.
+          </p>
+        </div>
+
+        <Button size="sm" onClick={onGenerate} disabled={isLoading}>
+          {isLoading
+            ? 'Generating...'
+            : material
+              ? 'Regenerate Material'
+              : 'Generate Learning Material'}
+        </Button>
+      </div>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap"
+        >
+          <span className="text-xs text-rose-700">{error}</span>
+          <Button size="sm" variant="outline" disabled={isLoading} onClick={onGenerate}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {isLoading && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 px-4 py-6 text-center text-xs text-indigo-700">
+          Generating chapter study material with Gemini AI...
+        </div>
+      )}
+
+      {!material && !isLoading && !error && (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-center">
+          <p className="text-xs text-slate-600">
+            No learning material generated for this chapter yet.
+          </p>
+        </div>
+      )}
+
+      {material && !isLoading && (
+        <div className="space-y-4">
+          <div className="rounded-xl bg-slate-50/80 border border-slate-200 p-3.5 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700">Summary</span>
+              <button
+                type="button"
+                onClick={() => onJumpToTime?.(material.start_time)}
+                className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold tabular-nums"
+              >
+                {formatTime(material.start_time)}
+              </button>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              {material.summary}
+            </p>
+          </div>
+
+          {material.key_concepts.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700">Key Concepts</p>
+              <div className="flex flex-wrap gap-1.5">
+                {material.key_concepts.map((concept, idx) => (
+                  <Badge key={`${concept}-${idx}`} variant="outline" size="sm">
+                    {concept}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {material.flashcards.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-slate-700">
+                Chapter Flashcards ({material.flashcards.length})
+              </p>
+              <div className="space-y-2">
+                {material.flashcards.map((card) => {
+                  const isOpen = Boolean(revealedCards[card.id])
+                  return (
+                    <div
+                      key={card.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-semibold text-slate-900">{card.question}</p>
+                        <button
+                          type="button"
+                          onClick={() => onJumpToTime?.(card.timestamp)}
+                          className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[11px] font-semibold tabular-nums flex-shrink-0"
+                        >
+                          {formatTime(card.timestamp)}
+                        </button>
+                      </div>
+                      {isOpen && (
+                        <p className="text-xs text-slate-600 leading-relaxed pt-1 border-t border-slate-100">
+                          {card.answer}
+                        </p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => toggleReveal(card.id)}
+                        className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
+                      >
+                        {isOpen ? 'Hide answer' : 'Show answer'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   )
 }
 
